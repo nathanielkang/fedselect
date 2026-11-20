@@ -197,11 +197,14 @@ def estimate_federated_ipw(
     est = float(np.mean(all_moments))
     interval = None
     if dp_eps is not None and dp_eps > 0:
+        # Analytic/classical Gaussian scale (matches MS Remark): σ = Δ √(2 ln(1.25/δ)) / ε
+        # with Δ = sensitivity / N (ℓ₂ sensitivity of the mean). Prior code noised at Δ/ε only.
         n = len(all_moments)
-        scale = sensitivity / (n * dp_eps)
-        noise = np.random.default_rng(seed).normal(0.0, scale)
+        delta_l2 = sensitivity / max(n, 1)
+        sigma = delta_l2 * np.sqrt(2.0 * np.log(1.25 / dp_delta)) / dp_eps
+        noise = np.random.default_rng(seed).normal(0.0, sigma)
         est = est + float(noise)
-        width = 1.96 * scale * np.sqrt(2 * np.log(1.25 / dp_delta))
+        width = 1.96 * sigma
         interval = (est - width, est + width)
 
     return EstimateResult(
@@ -809,11 +812,13 @@ def estimate_federated_dr(
 
     interval = None
     if dp_eps is not None and dp_eps > 0:
+        # Manuscript lock: σ = Δ √(2 ln(1.25/δ)) / ε (Balle–Wang classical plug-in used at ε=2).
         n = result.n_moments
-        scale = sensitivity / (n * dp_eps)
-        noise = np.random.default_rng(seed + 99).normal(0.0, scale)
+        delta_l2 = sensitivity / max(n, 1)
+        sigma = delta_l2 * np.sqrt(2.0 * np.log(1.25 / dp_delta)) / dp_eps
+        noise = np.random.default_rng(seed + 99).normal(0.0, sigma)
         est = result.estimate + float(noise)
-        width = 1.96 * scale * np.sqrt(2 * np.log(1.25 / dp_delta))
+        width = 1.96 * sigma
         interval = (est - width, est + width)
         result = EstimateResult(
             method=result.method,
